@@ -27,6 +27,10 @@ public class PaddleController : NetworkBehaviour
     private double _lastInputTime = -1;
     public int RejectedInputs;
 
+    // Homework 3 Step 2 — Server-only 1-second rate limit on serve requests
+    private const double MinServeGap = 1.0;
+    private double _lastServeTime = -1;
+
     // Prevents OnTick from sending a duplicate 0 axis on the exact tick a debug key (C or X) already sent ServerSetAxis
     private bool _sentDebugInputThisTick;
 
@@ -256,7 +260,7 @@ public class PaddleController : NetworkBehaviour
         _serverAxis = axis;
     }
 
-    // Homework 1 Step 8 — Serve request
+    // Homework 1 Step 8 + Homework 3 Step 2 (1-second rate limit on serve)
     [ServerRpc]
     public void RequestServe()
     {
@@ -272,11 +276,26 @@ public class PaddleController : NetworkBehaviour
     private void HandleServerRequestServe()
     {
         if (GameState.Instance == null || NetworkBall.Instance == null) return;
+
+        double now = TimeManager.TicksToTime(TimeManager.Tick);
+        if (_lastServeTime >= 0 && now - _lastServeTime < MinServeGap)
+        {
+            TargetRefused(Owner, "TOO FAST");
+            return;
+        }
+        _lastServeTime = now;
+
         if (Side.Value == Spectator) return;
         if (Side.Value != GameState.Instance.ServingSide.Value) return;
         if (NetworkBall.Instance.InPlay.Value) return;
 
         NetworkBall.Instance.Serve(1 - Side.Value);
+    }
+
+    [TargetRpc]
+    private void TargetRefused(NetworkConnection target, string why)
+    {
+        ConnectionHud.Flash(why);
     }
 
     [ObserversRpc]
