@@ -12,6 +12,7 @@ using FishNet.Managing.Timing;
 using FishNet.Managing.Transporting;
 using FishNet.Object;
 using FishNet.Transporting.Tugboat;
+using FishNet.Transporting.UTP;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -20,7 +21,7 @@ using UnityEngine.SceneManagement;
 [InitializeOnLoad]
 public static class PongAutoSetup
 {
-    private const string SetupMarkerPath = "UserSettings/PongHomework2SetupDone_v4.txt";
+    private const string SetupMarkerPath = "UserSettings/PongHomework3SetupDone_v1.txt";
     private const ulong PaddleAssetPathHash = 5269707828472649657UL;
     private const ulong BallAssetPathHash = 17141456174694237989UL;
 
@@ -50,9 +51,13 @@ public static class PongAutoSetup
         bool prefabsExist = File.Exists("Assets/Prefabs/Paddle.prefab") && File.Exists("Assets/Prefabs/Ball.prefab");
         bool markerExists = File.Exists(SetupMarkerPath);
         GameObject nmInScene = GameObject.Find("NetworkManager");
+        bool hasUnityTransport = nmInScene != null
+            && nmInScene.GetComponent<UnityTransport>() != null
+            && nmInScene.GetComponent<TransportManager>() != null
+            && nmInScene.GetComponent<TransportManager>().Transport is UnityTransport;
         bool hasUnsetSceneId = HasAnyUnsetSceneNetworkObjectId();
 
-        if (!prefabsExist || !markerExists || nmInScene == null || hasUnsetSceneId)
+        if (!prefabsExist || !markerExists || nmInScene == null || !hasUnityTransport || hasUnsetSceneId)
         {
             RunFullSetup();
         }
@@ -114,6 +119,10 @@ public static class PongAutoSetup
         if (activeScene.path != "Assets/Scenes/Pong.unity")
         {
             EditorSceneManager.SaveScene(activeScene, "Assets/Scenes/Pong.unity", true);
+        }
+        if (activeScene.path != "Assets/Scenes/SampleScene.unity")
+        {
+            EditorSceneManager.SaveScene(activeScene, "Assets/Scenes/SampleScene.unity", true);
         }
 
         EditorBuildSettings.scenes = new[]
@@ -382,15 +391,28 @@ public static class PongAutoSetup
         ObserverManager observerMgr = GetOrAdd<ObserverManager>(nmGo);
         StatisticsManager statsMgr = GetOrAdd<StatisticsManager>(nmGo);
         Tugboat tugboat = GetOrAdd<Tugboat>(nmGo);
+        UnityTransport utp = GetOrAdd<UnityTransport>(nmGo);
         PlayerSpawner playerSpawner = GetOrAdd<PlayerSpawner>(nmGo);
         GetOrAdd<ServerBootstrap>(nmGo);
         GetOrAdd<ConnectionLogger>(nmGo);
 
-        // Configure Tugboat (Port 7770, Client Address localhost)
+        // Configure Tugboat (stays on the object, unused, Port 7770)
         SerializedObject tugSo = new SerializedObject(tugboat);
         SetIntProp(tugSo, "_port", 7770);
         SetStringProp(tugSo, "_clientAddress", "localhost");
         tugSo.ApplyModifiedPropertiesWithoutUndo();
+
+        // Homework 3 Step 4 — Configure UnityTransport (Port = 7770) and assign to TransportManager.Transport
+        utp.ConnectionData.Address = "127.0.0.1";
+        utp.ConnectionData.Port = 7770;
+        EditorUtility.SetDirty(utp);
+
+        transportMgr.Transport = utp;
+        SerializedObject tmSo = new SerializedObject(transportMgr);
+        SerializedProperty transportProp = tmSo.FindProperty("Transport");
+        if (transportProp != null) transportProp.objectReferenceValue = utp;
+        tmSo.ApplyModifiedPropertiesWithoutUndo();
+        EditorUtility.SetDirty(transportMgr);
 
         // Configure ServerManager (Start On Headless = false)
         SerializedObject srvSo = new SerializedObject(serverMgr);
