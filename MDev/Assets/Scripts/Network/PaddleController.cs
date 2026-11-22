@@ -27,10 +27,6 @@ public class PaddleController : NetworkBehaviour
     private double _lastInputTime = -1;
     public int RejectedInputs;
 
-    // Homework 2 Step 4 Extra — 1-second rate limit on serve requests
-    private const double MinServeGap = 1.0;
-    private double _lastServeTime = -1;
-
     // Prevents OnTick from sending a duplicate 0 axis on the exact tick a debug key (C or X) already sent ServerSetAxis
     private bool _sentDebugInputThisTick;
 
@@ -175,7 +171,7 @@ public class PaddleController : NetworkBehaviour
         // Serve request on Space
         if (WasKeyPressedThisFrame(KeyCode.Space))
         {
-            RequestServe();
+            ServerRequestServe();
         }
 
         // Homework 2 Step 5 — The cheating client debug keys
@@ -202,6 +198,15 @@ public class PaddleController : NetworkBehaviour
             if (NetworkBall.Instance != null)
             {
                 transform.position = NetworkBall.Instance.transform.position;
+            }
+        }
+
+        // Homework 3 Step 1 — G (score edit): direct SyncVar write, no RPC.
+        if (WasKeyPressedThisFrame(KeyCode.G))
+        {
+            if (GameState.Instance != null)
+            {
+                GameState.Instance.LeftScore.Value = 9;
             }
         }
     }
@@ -251,7 +256,7 @@ public class PaddleController : NetworkBehaviour
         _serverAxis = axis;
     }
 
-    // Homework 1 Step 8 + Homework 2 Step 4 Extra (1-second rate limit on serve)
+    // Homework 1 Step 8 — Serve request
     [ServerRpc]
     public void RequestServe()
     {
@@ -266,27 +271,12 @@ public class PaddleController : NetworkBehaviour
 
     private void HandleServerRequestServe()
     {
-        double now = TimeManager.TicksToTime(TimeManager.Tick);
-        if (_lastServeTime >= 0 && now - _lastServeTime < MinServeGap)
-        {
-            if (Owner != null && Owner.IsValid)
-                TooFastServe(Owner);
-            return;
-        }
-        _lastServeTime = now;
-
         if (GameState.Instance == null || NetworkBall.Instance == null) return;
         if (Side.Value == Spectator) return;
         if (Side.Value != GameState.Instance.ServingSide.Value) return;
         if (NetworkBall.Instance.InPlay.Value) return;
 
         NetworkBall.Instance.Serve(1 - Side.Value);
-    }
-
-    [TargetRpc]
-    private void TooFastServe(NetworkConnection target)
-    {
-        ConnectionHud.Flash("TOO FAST");
     }
 
     [ObserversRpc]
@@ -345,6 +335,7 @@ public class PaddleController : NetworkBehaviour
                 case KeyCode.C: return Keyboard.current.cKey.wasPressedThisFrame;
                 case KeyCode.X: return Keyboard.current.xKey.wasPressedThisFrame;
                 case KeyCode.T: return Keyboard.current.tKey.wasPressedThisFrame;
+                case KeyCode.G: return Keyboard.current.gKey.wasPressedThisFrame;
             }
         }
 #endif

@@ -58,5 +58,9 @@ public class ConnectionLogger : MonoBehaviour
     private void OnClientConnectionState(ClientConnectionStateArgs args)
     {
         Debug.Log($"[Client] Client connection state: {args.ConnectionState}");
+        if (args.ConnectionState == LocalConnectionState.Started && _networkManager != null && _networkManager.ServerManager.Started)
+        {
+            Debug.Log("[Host] Started as Listen Server Host");
+        }
     }
 }

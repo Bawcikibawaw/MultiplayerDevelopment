@@ -42,8 +42,9 @@ public class ConnectionHud : MonoBehaviour
 
         bool serverStarted = nm.ServerManager.Started;
         bool clientStarted = nm.ClientManager.Started;
+        string role = (serverStarted && clientStarted) ? "[Host]" : serverStarted ? "[Server]" : clientStarted ? "[Client]" : "[Offline]";
 
-        GUILayout.Label($"<b>FishNet Pong HUD</b> (Port {_port})");
+        GUILayout.Label($"<b>FishNet Pong HUD</b> {role} (Port {_port})");
 
         GUILayout.BeginHorizontal();
         GUILayout.Label("IP:", GUILayout.Width(28));
@@ -89,12 +90,20 @@ public class ConnectionHud : MonoBehaviour
 
         if (!serverStarted && !clientStarted)
         {
-            if (GUILayout.Button("Start Host (Server + Client)"))
+            if (GUILayout.Button("Start Host"))
             {
                 nm.TransportManager.Transport.SetPort(_port);
                 nm.TransportManager.Transport.SetClientAddress(_address);
                 nm.ServerManager.StartConnection();
                 nm.ClientManager.StartConnection();
+            }
+        }
+        else if (serverStarted && clientStarted)
+        {
+            if (GUILayout.Button("Stop Host"))
+            {
+                nm.ClientManager.StopConnection();
+                nm.ServerManager.StopConnection(true);
             }
         }
 
@@ -104,7 +113,7 @@ public class ConnectionHud : MonoBehaviour
 
         GUILayout.Label($"Server: {(serverStarted ? "Started" : "Stopped")} | Client: {(clientStarted ? "Started" : "Stopped")}");
         GUILayout.Label($"RTT: {rtt} ms | Tick: {tick} ({tickRate} Hz)");
-        GUILayout.Label("Keys: W/S or Up/Down | Space: Serve | C/X/T: Cheats");
+        GUILayout.Label("Keys: W/S or Up/Down | Space: Serve | C/X/T/G: Cheats");
         GUILayout.EndVertical();
 
         for (int i = 0; i < Panels.Count; i++)
