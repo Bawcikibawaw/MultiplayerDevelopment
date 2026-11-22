@@ -14,6 +14,11 @@ public class ConnectionHud : MonoBehaviour
     private string _address = "127.0.0.1";
     private ushort _port = 7770;
 
+    // Homework 3 Step 6 — Three fields for Unity Relay
+    private string _joinCode = "";
+    private string _relayCode = "";
+    private bool _relayBusy;
+
     public static void Flash(string message, float duration = 2.5f)
     {
         _flashText = message;
@@ -26,6 +31,29 @@ public class ConnectionHud : MonoBehaviour
         Panels.Clear();
         _flashText = string.Empty;
         _flashUntil = -1f;
+        _relayCode = "";
+        _relayBusy = false;
+    }
+
+    // Homework 3 Step 6 — Two async void methods for Unity Relay
+    private async void HostViaRelay()
+    {
+        NetworkManager nm = InstanceFinder.NetworkManager;
+        if (nm == null || _relayBusy) return;
+
+        _relayBusy = true;
+        _relayCode = await RelayLink.StartHostAsync(nm);
+        _relayBusy = false;
+    }
+
+    private async void JoinViaRelay()
+    {
+        NetworkManager nm = InstanceFinder.NetworkManager;
+        if (nm == null || _relayBusy) return;
+
+        _relayBusy = true;
+        await RelayLink.StartClientAsync(nm, _joinCode);
+        _relayBusy = false;
     }
 
     private void OnGUI()
@@ -37,7 +65,7 @@ public class ConnectionHud : MonoBehaviour
             return;
         }
 
-        GUILayout.BeginArea(new Rect(10, 10, 320, Screen.height - 20));
+        GUILayout.BeginArea(new Rect(10, 10, 340, Screen.height - 20));
         GUILayout.BeginVertical("box");
 
         bool serverStarted = nm.ServerManager.Started;
@@ -66,6 +94,7 @@ public class ConnectionHud : MonoBehaviour
         {
             if (GUILayout.Button("Stop Server"))
             {
+                _relayCode = "";
                 nm.ServerManager.StopConnection(true);
             }
         }
@@ -88,6 +117,7 @@ public class ConnectionHud : MonoBehaviour
         }
         GUILayout.EndHorizontal();
 
+        // Week 5 & Week 6 — Start Host and Stop Host buttons
         if (!serverStarted && !clientStarted)
         {
             if (GUILayout.Button("Start Host"))
@@ -102,9 +132,43 @@ public class ConnectionHud : MonoBehaviour
         {
             if (GUILayout.Button("Stop Host"))
             {
+                _relayCode = "";
                 nm.ClientManager.StopConnection();
                 nm.ServerManager.StopConnection(true);
             }
+        }
+
+        // Homework 3 Step 6 — Relay buttons when server and client are Stopped and _relayBusy is false
+        if (!serverStarted && !clientStarted && !_relayBusy)
+        {
+            if (GUILayout.Button("Host via Relay"))
+            {
+                HostViaRelay();
+            }
+
+            GUILayout.BeginHorizontal();
+            _joinCode = GUILayout.TextField(_joinCode, GUILayout.Width(120));
+            if (GUILayout.Button("Join via Relay"))
+            {
+                JoinViaRelay();
+            }
+            GUILayout.EndHorizontal();
+        }
+        else if (_relayBusy)
+        {
+            GUILayout.Label("Connecting to Relay...");
+        }
+
+        // Homework 3 Step 6 — When _relayCode is not empty and the server is Started: a big label JOIN CODE: ...
+        if (!string.IsNullOrEmpty(_relayCode) && serverStarted)
+        {
+            GUIStyle codeStyle = new GUIStyle(GUI.skin.label)
+            {
+                fontSize = 20,
+                fontStyle = FontStyle.Bold
+            };
+            codeStyle.normal.textColor = Color.cyan;
+            GUILayout.Label($"JOIN CODE: {_relayCode}", codeStyle);
         }
 
         long rtt = nm.TimeManager != null ? nm.TimeManager.RoundTripTime : 0;
