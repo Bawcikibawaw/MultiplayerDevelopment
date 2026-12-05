@@ -107,3 +107,7 @@ InitTestScene*.unity*
 
 # Auto-generated cache in Assets folder
 /[Aa]ssets/[Ss]ceneDependencyCache*
+
+# Epic Online Services credentials (Client Secret must never be committed)
+Assets/StreamingAssets/EOS/
+**/Assets/StreamingAssets/EOS/
