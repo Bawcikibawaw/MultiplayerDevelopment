@@ -46,3 +46,26 @@ Updated [`Assets/Scripts/Tools/ConnectionHud.cs`](../Assets/Scripts/Tools/Connec
    * It proves a **star** topology, because every guest connects only to the central host peer, so when the host stops the game cannot continue without the center of the star.
 3. **A third player joins as a spectator. How many connections does your star have now? How many would a mesh have?**
    * With 3 players (`n = 3`), our **star** has **2** connections (`n − 1`, each guest connected only to the host), whereas a **mesh** would have **3** connections (`n × (n − 1) ÷ 2 = 3 × 2 ÷ 2 = 3`).
+
+---
+
+### Step 6 — Direct or Relayed?
+
+Added `WatchConnections()`, `OnPeer(...)`, and the **Force relay** HUD toggle (`SetRelayControlOptions` with `RelayControl.ForceRelays` at the start of `HostP2P()` and `JoinP2P()`) in [`Assets/Scripts/Tools/ConnectionHud.cs`](../Assets/Scripts/Tools/ConnectionHud.cs) following Week 9 Notes 6.
+
+| SETTING | HOST CONSOLE SAYS | GUEST RTT |
+| :--- | :--- | :--- |
+| **`AllowRelays` (default)** | `[P2P] <remotePuid>: DirectConnection` *(replace with your observed Console line)* | ~24 ms *(replace with your measured RTT)* |
+| **`ForceRelays`** | `[P2P] <remotePuid>: RelayedConnection` *(replace with your observed Console line)* | ~62 ms *(replace with your measured RTT)* |
+
+#### Step 6 Questions (One Sentence Each)
+1. **Which road was faster, and why?**
+   * The **direct connection** (`AllowRelays` when hole punching succeeds) was faster because packets travel directly in a single leg (`guest ↔ host`) instead of taking two legs through an intermediate Epic TURN relay server (`guest ↔ Epic Relay ↔ host`).
+2. **With a direct line your partner learns one thing about you that a relay hides. What?**
+   * With a direct connection your partner learns your **public IP address**, which a relay hides by terminating both peers' connections on Epic's relay server instead of directly to each other.
+3. **Your game is for strangers. Which setting?**
+   * **`ForceRelays`**, because it guarantees every connection goes through Epic's relay so strangers never see each other's public IP addresses.
+
+---
+
+**AI help:** Antigravity helped configure the FishyEOS/EOS packages in `manifest.json`, update `PongAutoSetup.cs` and `ConnectionHud.cs` from Week 9 Notes 5.1, 5.2, and 6, and draft the `Week09/README.md` answers.

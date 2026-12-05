@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
+using Epic.OnlineServices.P2P;
 using FishNet;
 using FishNet.Managing;
+using FishNet.Plugins.FishyEOS.Util;
 using FishNet.Transporting;
 using FishNet.Transporting.FishyEOSPlugin;
 using UnityEngine;
@@ -30,6 +32,11 @@ public class ConnectionHud : MonoBehaviour
     // Homework 5 Step 4 (Notes 5.2) — FishyEOS P2P Product User IDs
     private string _myId = "";      // the host shows it
     private string _hostId = "";    // the guest pastes it
+
+    // Homework 5 Step 6 (Notes 6) — Direct or relayed monitoring and Force relay toggle
+    private bool _forceRelay;
+    private bool _relayWasForced;
+    private ulong _peerNotifyId;
 
     public static void Flash(string message, float duration = 2.5f)
     {
@@ -60,6 +67,12 @@ public class ConnectionHud : MonoBehaviour
 
     private void OnDestroy()
     {
+        if (_peerNotifyId != 0)
+        {
+            EOS.GetCachedP2PInterface()?.RemoveNotifyPeerConnectionEstablished(_peerNotifyId);
+            _peerNotifyId = 0;
+        }
+
         if (_nm == null) return;
 
         if (_nm.ServerManager != null)
@@ -68,12 +81,29 @@ public class ConnectionHud : MonoBehaviour
             _nm.ClientManager.OnClientConnectionState -= OnClientState;
     }
 
-    // Homework 5 Step 4 (Notes 5.2)
+    // Homework 5 Step 4 (Notes 5.2) & Step 6 (Notes 6)
+    private void ApplyForceRelay()
+    {
+        if (_forceRelay)
+        {
+            var relay = new SetRelayControlOptions { RelayControl = RelayControl.ForceRelays };
+            EOS.GetCachedP2PInterface()?.SetRelayControl(ref relay);
+            _relayWasForced = true;
+        }
+        else if (_relayWasForced)
+        {
+            var relay = new SetRelayControlOptions { RelayControl = RelayControl.AllowRelays };
+            EOS.GetCachedP2PInterface()?.SetRelayControl(ref relay);
+            _relayWasForced = false;
+        }
+    }
+
     private void HostP2P()
     {
         if (_nm == null) _nm = InstanceFinder.NetworkManager;
         if (_nm == null) return;
 
+        ApplyForceRelay();
         _nm.ServerManager.StartConnection(); // logs in, then listens on the socket
         _nm.ClientManager.StartConnection(); // the host's own client. No address
     }
@@ -83,10 +113,31 @@ public class ConnectionHud : MonoBehaviour
         if (_nm == null) _nm = InstanceFinder.NetworkManager;
         if (_nm == null) return;
 
+        ApplyForceRelay();
         FishyEOS eos = _nm.TransportManager.GetTransport<FishyEOS>();
         if (eos != null)
             eos.RemoteProductUserId = _hostId.Trim(); // BEFORE StartConnection
         _nm.ClientManager.StartConnection();
+    }
+
+    private void WatchConnections()
+    {
+        P2PInterface p2p = EOS.GetCachedP2PInterface();
+        if (p2p == null) return;
+
+        if (_peerNotifyId != 0)
+        {
+            p2p.RemoveNotifyPeerConnectionEstablished(_peerNotifyId);
+            _peerNotifyId = 0;
+        }
+
+        var options = new AddNotifyPeerConnectionEstablishedOptions { LocalUserId = EOS.LocalProductUserId };
+        _peerNotifyId = p2p.AddNotifyPeerConnectionEstablished(ref options, null, OnPeer);
+    }
+
+    private void OnPeer(ref OnPeerConnectionEstablishedInfo info)
+    {
+        Debug.Log($"[P2P] {info.RemoteUserId}: {info.NetworkType}"); // Direct… or RelayedConnection
     }
 
     private void OnServerState(ServerConnectionStateArgs args)
@@ -97,6 +148,8 @@ public class ConnectionHud : MonoBehaviour
             FishyEOS eos = _nm.TransportManager.GetTransport<FishyEOS>();
             if (eos != null)
                 _myId = eos.LocalProductUserId;
+            ApplyForceRelay();
+            WatchConnections();
         }
         else if (args.ConnectionState == LocalConnectionState.Stopped)
         {
@@ -235,9 +288,11 @@ public class ConnectionHud : MonoBehaviour
             }
         }
 
-        // Homework 5 Step 4 (Notes 5.2) — FishyEOS P2P buttons when nothing is running
+        // Homework 5 Step 4 (Notes 5.2) & Step 6 (Notes 6) — FishyEOS P2P buttons when nothing is running
         if (nothingRunning)
         {
+            _forceRelay = GUILayout.Toggle(_forceRelay, "Force relay");
+
             if (GUILayout.Button("Host P2P"))
             {
                 HostP2P();
