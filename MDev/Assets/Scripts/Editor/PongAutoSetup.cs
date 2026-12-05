@@ -11,6 +11,7 @@ using FishNet.Managing.Statistic;
 using FishNet.Managing.Timing;
 using FishNet.Managing.Transporting;
 using FishNet.Object;
+using FishNet.Transporting.FishyEOSPlugin;
 using FishNet.Transporting.Tugboat;
 using FishNet.Transporting.UTP;
 using UnityEditor;
@@ -21,7 +22,7 @@ using UnityEngine.SceneManagement;
 [InitializeOnLoad]
 public static class PongAutoSetup
 {
-    private const string SetupMarkerPath = "UserSettings/PongHomework3SetupDone_v1.txt";
+    private const string SetupMarkerPath = "UserSettings/PongHomework5SetupDone_v1.txt";
     private const ulong PaddleAssetPathHash = 5269707828472649657UL;
     private const ulong BallAssetPathHash = 17141456174694237989UL;
 
@@ -51,13 +52,13 @@ public static class PongAutoSetup
         bool prefabsExist = File.Exists("Assets/Prefabs/Paddle.prefab") && File.Exists("Assets/Prefabs/Ball.prefab");
         bool markerExists = File.Exists(SetupMarkerPath);
         GameObject nmInScene = GameObject.Find("NetworkManager");
-        bool hasUnityTransport = nmInScene != null
-            && nmInScene.GetComponent<UnityTransport>() != null
+        bool hasFishyEOS = nmInScene != null
+            && nmInScene.GetComponent<FishyEOS>() != null
             && nmInScene.GetComponent<TransportManager>() != null
-            && nmInScene.GetComponent<TransportManager>().Transport is UnityTransport;
+            && nmInScene.GetComponent<TransportManager>().Transport is FishyEOS;
         bool hasUnsetSceneId = HasAnyUnsetSceneNetworkObjectId();
 
-        if (!prefabsExist || !markerExists || nmInScene == null || !hasUnityTransport || hasUnsetSceneId)
+        if (!prefabsExist || !markerExists || nmInScene == null || !hasFishyEOS || hasUnsetSceneId)
         {
             RunFullSetup();
         }
@@ -392,6 +393,7 @@ public static class PongAutoSetup
         StatisticsManager statsMgr = GetOrAdd<StatisticsManager>(nmGo);
         Tugboat tugboat = GetOrAdd<Tugboat>(nmGo);
         UnityTransport utp = GetOrAdd<UnityTransport>(nmGo);
+        FishyEOS fishyEos = GetOrAdd<FishyEOS>(nmGo);
         PlayerSpawner playerSpawner = GetOrAdd<PlayerSpawner>(nmGo);
         GetOrAdd<ServerBootstrap>(nmGo);
         GetOrAdd<ConnectionLogger>(nmGo);
@@ -402,15 +404,24 @@ public static class PongAutoSetup
         SetStringProp(tugSo, "_clientAddress", "localhost");
         tugSo.ApplyModifiedPropertiesWithoutUndo();
 
-        // Homework 3 Step 4 — Configure UnityTransport (Port = 7770) and assign to TransportManager.Transport
+        // Configure UnityTransport (stays on the object, unused, Port 7770)
         utp.ConnectionData.Address = "127.0.0.1";
         utp.ConnectionData.Port = 7770;
         EditorUtility.SetDirty(utp);
 
-        transportMgr.Transport = utp;
+        // Homework 5 Step 3 — Configure FishyEOS (Socket Name = FishyEOS, Auto Authenticate = on)
+        // and assign TransportManager.Transport = FishyEOS
+        SerializedObject eosSo = new SerializedObject(fishyEos);
+        SetStringProp(eosSo, "socketName", "FishyEOS");
+        SetStringProp(eosSo, "remoteServerProductUserId", string.Empty);
+        SetBoolProp(eosSo, "autoAuthenticate", true);
+        eosSo.ApplyModifiedPropertiesWithoutUndo();
+        EditorUtility.SetDirty(fishyEos);
+
+        transportMgr.Transport = fishyEos;
         SerializedObject tmSo = new SerializedObject(transportMgr);
         SerializedProperty transportProp = tmSo.FindProperty("Transport");
-        if (transportProp != null) transportProp.objectReferenceValue = utp;
+        if (transportProp != null) transportProp.objectReferenceValue = fishyEos;
         tmSo.ApplyModifiedPropertiesWithoutUndo();
         EditorUtility.SetDirty(transportMgr);
 
