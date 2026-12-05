@@ -46,8 +46,6 @@ Updated [`Assets/Scripts/Tools/ConnectionHud.cs`](../Assets/Scripts/Tools/Connec
    * It proves a **star** topology, because every guest connects only to the central host peer, so when the host stops the game cannot continue without the center of the star.
 3. **A third player joins as a spectator. How many connections does your star have now? How many would a mesh have?**
    * With 3 players (`n = 3`), our **star** has **2** connections (`n − 1`, each guest connected only to the host), whereas a **mesh** would have **3** connections (`n × (n − 1) ÷ 2 = 3 × 2 ÷ 2 = 3`).
-<<<<<<< Updated upstream
-=======
 
 ---
 
@@ -68,7 +66,7 @@ Added `WatchConnections()`, `OnPeer(...)`, and the **Force relay** HUD toggle (`
 3. **Your game is for strangers. Which setting?**
    * **`ForceRelays`**, because it guarantees every connection goes through Epic's relay so strangers never see each other's public IP addresses.
 
----
+
 
 **AI help:** Antigravity helped configure the FishyEOS/EOS packages in `manifest.json`and organizing the texts for ReadMe Answers.
->>>>>>> Stashed changes
+
